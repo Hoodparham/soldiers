@@ -1,4 +1,6 @@
 import datetime
+import uuid
+import jdatetime
 from django.db import models
 from django.core.exceptions import ValidationError
 from .utils import is_valid_iranian_national_id
@@ -10,7 +12,6 @@ from django.db.models import Sum
 # مدل سرباز (Soldier)
 # ===============================================================
 class Soldier(models.Model):
-    # --- Enums (گزینه‌های انتخابی) ---
     class SoldierStatus(models.TextChoices):
         ACTIVE = 'ACT', 'در حال خدمت'
         DISCHARGED = 'DIS', 'ترخیص شده'
@@ -30,7 +31,6 @@ class Soldier(models.Model):
         CORPORAL = 'CPL', 'سرجوخه'
         SERGEANT = 'SGT', 'گروهبان سوم'
 
-    # --- فیلدهای اطلاعات شناسنامه‌ای ---
     first_name = models.CharField(max_length=100, verbose_name="نام")
     last_name = models.CharField(max_length=100, verbose_name="نام خانوادگی")
     father_name = models.CharField(max_length=100, verbose_name="نام پدر")
@@ -40,13 +40,9 @@ class Soldier(models.Model):
     birth_place = models.CharField(max_length=150, verbose_name="محل تولد")
     profile_picture = models.ImageField(upload_to='profile_pics/', blank=True, null=True, verbose_name="عکس پرسنلی")
     marital_status = models.CharField(max_length=10, choices=MaritalStatus.choices, default=MaritalStatus.SINGLE, verbose_name="وضعیت تاهل")
-    
-    # --- فیلدهای اطلاعات مهارتی و تکمیلی ---
     education = models.CharField(max_length=2, choices=EducationLevel.choices, default=EducationLevel.DIPLOMA, verbose_name="مدرک تحصیلی")
     has_drivers_license = models.BooleanField(default=False, verbose_name="دارای گواهینامه رانندگی")
     skills = models.TextField(blank=True, null=True, verbose_name="مهارت‌های شغلی", help_text="هر مهارت را در یک خط جدید بنویسید.")
-    
-    # --- فیلدهای اطلاعات سازمانی و خدمتی ---
     file_number = models.CharField(max_length=50, blank=True, null=True, verbose_name="شماره پرونده")
     status = models.CharField(max_length=3, choices=SoldierStatus.choices, default=SoldierStatus.ACTIVE, verbose_name="وضعیت خدمتی")
     rank = models.CharField(max_length=3, choices=MilitaryRank.choices, default=MilitaryRank.PRIVATE, verbose_name="درجه")
@@ -55,12 +51,10 @@ class Soldier(models.Model):
     current_unit = models.CharField(max_length=200, verbose_name="یگان فعلی")
     distance_from_home_km = models.PositiveIntegerField(default=0, verbose_name="فاصله از منزل (کیلومتر)")
     is_manually_set_non_local = models.BooleanField(default=False, verbose_name="غیر بومی دستی (جهت بهره‌مندی از کسر خدمت)")
-    
     used_entitled_leave_previous = models.IntegerField(default=0, verbose_name="مرخصی استحقاقی استفاده شده (یگان قبل)")
     used_incentive_leave_previous = models.IntegerField(default=0, verbose_name="مرخصی تشویقی استفاده شده (یگان قبل)")
     used_sick_leave_previous = models.IntegerField(default=0, verbose_name="مرخصی استعلاجی استفاده شده (یگان قبل)")
 
-    # --- متدهای نمایشی و Property های هوشمند ---
     def __str__(self):
         return f"{self.get_rank_display()} {self.first_name} {self.last_name} - {self.national_id}"
 
@@ -75,31 +69,50 @@ class Soldier(models.Model):
         config = SystemConfiguration.get_solo()
         return (self.distance_from_home_km > config.local_residence_max_km) or self.is_manually_set_non_local
 
+    def get_active_non_local_plan(self):
+        if self.distance_from_home_km > 0:
+            try:
+                return NonLocalPlan.objects.get(min_distance_km__lte=self.distance_from_home_km, max_distance_km__gte=self.distance_from_home_km)
+            except NonLocalPlan.DoesNotExist:
+                return None
+        return None
+
+    def has_used_travel_leave_in_season(self, check_date, leave_pk=None):
+        jalali_date = jdatetime.date.fromgregorian(date=check_date)
+        season_start_month = ((jalali_date.month - 1) // 3) * 3 + 1
+        season_start_date = jdatetime.date(jalali_date.year, season_start_month, 1).togregorian()
+        if season_start_month + 3 > 12:
+            season_end_date = jdatetime.date(jalali_date.year, 12, jdatetime.date.j_days_in_month[11]).togregorian()
+        else:
+            season_end_date = (jdatetime.date(jalali_date.year, season_start_month + 3, 1) - datetime.timedelta(days=1)).togregorian()
+        query = self.leave_set.filter(start_date__range=[season_start_date, season_end_date], use_travel_leave=True)
+        if leave_pk:
+            query = query.exclude(pk=leave_pk)
+        return query.exists()
+
     @property
     def final_discharge_date(self):
-        if not self.dispatch_date:
-            return None
+        if not self.dispatch_date: return None
         config = SystemConfiguration.get_solo()
-        total_months_adjustment = config.base_service_duration_months
-        total_days_adjustment = 0
+        total_months = config.base_service_duration_months
+        total_days = 0
         if self.marital_status == self.MaritalStatus.MARRIED:
-            total_months_adjustment -= config.married_soldier_reduction_months
+            total_months -= config.married_soldier_reduction_months
         if self.is_non_local:
-            total_months_adjustment -= config.non_local_reduction_months
+            total_months -= config.non_local_reduction_months
         for adj in self.adjustments.all():
-            adjustment_total_days = (adj.months * 30) + adj.days
             reduction_types = [ServiceAdjustment.AdjustmentType.BASIJ_REDUCTION, ServiceAdjustment.AdjustmentType.FATHER_SERVICE_REDUCTION]
             if adj.adjustment_type in reduction_types:
-                total_days_adjustment -= adjustment_total_days
+                total_months -= adj.months
+                total_days -= adj.days
             else:
-                total_days_adjustment += adjustment_total_days
-        discharge_date = self.dispatch_date + relativedelta(months=total_months_adjustment, days=total_days_adjustment)
-        return discharge_date
+                total_months += adj.months
+                total_days += adj.days
+        return self.dispatch_date + relativedelta(months=total_months, days=total_days)
 
     @property
     def total_service_days(self):
-        if not self.dispatch_date:
-            return 0
+        if not self.dispatch_date: return 0
         total_duration = self.final_discharge_date - self.dispatch_date
         return total_duration.days
 
@@ -125,8 +138,7 @@ class Soldier(models.Model):
 
     @property
     def service_days_so_far(self):
-        if not self.dispatch_date:
-            return 0
+        if not self.dispatch_date: return 0
         return (datetime.date.today() - self.dispatch_date).days
 
     @property
@@ -155,14 +167,10 @@ class Soldier(models.Model):
             total_days += (adj.months * 30) + adj.days
         return total_days
 
-    # --- متدهای منطقی و اعتبارسنجی ---
     def clean(self):
         super().clean()
         if self.file_number:
-            conflicting_soldiers = Soldier.objects.filter(
-                status=self.SoldierStatus.ACTIVE, 
-                file_number=self.file_number
-            ).exclude(pk=self.pk)
+            conflicting_soldiers = Soldier.objects.filter(status=self.SoldierStatus.ACTIVE, file_number=self.file_number).exclude(pk=self.pk)
             if conflicting_soldiers.exists():
                 raise ValidationError({'file_number': 'این شماره پرونده برای یک سرباز فعال دیگر استفاده شده است.'})
         if self.national_id and not is_valid_iranian_national_id(self.national_id):
@@ -201,42 +209,73 @@ class Leave(models.Model):
         INCENTIVE = 'INC', 'تشویقی'
         SICK = 'SIC', 'استعلاجی'
         OTHER = 'OTH', 'سایر'
+    leave_id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, verbose_name="شناسه یکتا مرخصی")
     soldier = models.ForeignKey(Soldier, on_delete=models.CASCADE, related_name='leave_set', verbose_name="سرباز")
     leave_type = models.CharField(max_length=3, choices=LeaveType.choices, default=LeaveType.ENTITLED, verbose_name="نوع مرخصی")
     start_date = models.DateField(verbose_name="تاریخ شروع")
     end_date = models.DateField(verbose_name="تاریخ پایان")
     incentive_days_used = models.PositiveIntegerField(default=0, verbose_name="روزهای تشویقی (برای کسر)")
+    use_travel_leave = models.BooleanField(default=False, verbose_name="استفاده از مرخصی توراهی فصلی")
     entitled_days_used = models.PositiveIntegerField(default=0, verbose_name="روزهای استحقاقی محاسبه‌شده")
     holiday_days_count = models.PositiveIntegerField(default=0, verbose_name="تعداد روزهای تعطیل در بازه")
     travel_days_count = models.PositiveIntegerField(default=0, verbose_name="تعداد روزهای بین راهی محاسبه شده")
     description = models.TextField(blank=True, null=True, verbose_name="توضیحات / مقصد")
-    
+
     def __str__(self):
-        return f"مرخصی {self.get_leave_type_display()} برای {self.soldier.last_name} از {self.start_date} تا {self.end_date}"
+        return f"مرخصی {self.get_leave_type_display()} برای {self.soldier.last_name} ({str(self.leave_id)[:8]})"
+
+    def clean(self):
+        super().clean()
+        if self.use_travel_leave:
+            if not self.start_date:
+                raise ValidationError("برای استفاده از مرخصی توراهی، تاریخ شروع باید مشخص باشد.")
+            plan = self.soldier.get_active_non_local_plan()
+            if not plan:
+                raise ValidationError({"use_travel_leave": "این سرباز شامل هیچ طرح غیربومی برای مرخصی توراهی نمی‌شود."})
+            if self.soldier.has_used_travel_leave_in_season(self.start_date, leave_pk=self.pk):
+                raise ValidationError({"use_travel_leave": f"این سرباز قبلاً در این فصل از مرخصی توراهی خود استفاده کرده است."})
+
+    # soldiers/models.py -> در کلاس Leave
 
     def save(self, *args, **kwargs):
+        # اعتبارسنجی‌ها را قبل از هر کاری اجرا می‌کنیم
+        self.full_clean()
+
+        # --- منطق جدید و دقیق محاسبه تعطیلات ---
         if self.start_date and self.end_date and self.start_date <= self.end_date:
             total_days = (self.end_date - self.start_date).days + 1
+
             leave_dates = [self.start_date + datetime.timedelta(days=i) for i in range(total_days)]
+
             official_holidays_in_range = set(Holiday.objects.filter(date__in=leave_dates).values_list('date', flat=True))
+
             non_working_days_count = 0
             for day in leave_dates:
+                # در پایتون، دوشنبه=0, ..., جمعه=4, شنبه=5, یکشنبه=6
                 is_friday = (day.weekday() == 4)
                 is_official_holiday = (day in official_holidays_in_range)
+
                 if is_friday or is_official_holiday:
                     non_working_days_count += 1
+
             self.holiday_days_count = non_working_days_count
         else:
             total_days = 0
             self.holiday_days_count = 0
+
+        # --- محاسبه توراهی ---
         self.travel_days_count = 0
-        if self.soldier.is_non_local:
-            config = SystemConfiguration.get_solo()
-            self.travel_days_count = config.non_local_travel_leave_days
+        if self.use_travel_leave:
+            plan = self.soldier.get_active_non_local_plan()
+            if plan:
+                self.travel_days_count = plan.travel_leave_days_per_season
+
+        # --- محاسبه نهایی استحقاقی ---
         entitled_days = total_days - self.holiday_days_count - self.incentive_days_used - self.travel_days_count
         self.entitled_days_used = max(0, entitled_days)
+
         super().save(*args, **kwargs)
-        
+
     class Meta:
         verbose_name = "مرخصی"
         verbose_name_plural = "مرخصی‌ها"
@@ -247,7 +286,6 @@ class Leave(models.Model):
 # ===============================================================
 class SystemConfiguration(SingletonModel):
     local_residence_max_km = models.PositiveIntegerField(default=50, verbose_name="حداکثر مسافت برای بومی بودن (کیلومتر)")
-    non_local_travel_leave_days = models.PositiveIntegerField(default=2, verbose_name="تعداد روز مرخصی بین راهی برای غیربومی")
     base_service_duration_months = models.PositiveIntegerField(default=21, verbose_name="مدت خدمت پایه (ماه)")
     married_soldier_reduction_months = models.PositiveIntegerField(default=2, verbose_name="کسر خدمت تاهل (ماه)")
     non_local_reduction_months = models.PositiveIntegerField(default=0, verbose_name="کسر خدمت مناطق غیربومی (ماه)")
@@ -307,3 +345,18 @@ class Absence(models.Model):
         verbose_name = "غیبت"
         verbose_name_plural = "غیبت‌ها"
         ordering = ['-start_date']
+
+# ===============================================================
+# مدل برای تعریف طرح‌های مرخصی توراهی غیربومی بر اساس مسافت
+# ===============================================================
+class NonLocalPlan(models.Model):
+    name = models.CharField(max_length=100, verbose_name="نام طرح")
+    min_distance_km = models.PositiveIntegerField(verbose_name="حداقل فاصله (کیلومتر)")
+    max_distance_km = models.PositiveIntegerField(verbose_name="حداکثر فاصله (کیلومتر)")
+    travel_leave_days_per_season = models.PositiveIntegerField(default=2, verbose_name="مرخصی توراهی در هر فصل (روز)")
+    def __str__(self):
+        return f"{self.name} ({self.min_distance_km}km - {self.max_distance_km}km)"
+    class Meta:
+        verbose_name = "طرح مرخصی توراهی"
+        verbose_name_plural = "طرح‌های مرخصی توراهی"
+        ordering = ['min_distance_km']
