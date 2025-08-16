@@ -180,8 +180,7 @@ class Soldier(models.Model):
         ordering = ['last_name', 'first_name']
 
 # ===============================================================
-# بقیه مدل‌ها (Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence)
-# این مدل‌ها بدون تغییر نسبت به آخرین نسخه صحیح باقی می‌مانند
+# مدل تعطیلات رسمی (Holiday)
 # ===============================================================
 class Holiday(models.Model):
     date = models.DateField(unique=True, verbose_name="تاریخ تعطیلی")
@@ -192,13 +191,17 @@ class Holiday(models.Model):
         verbose_name = "تعطیلی رسمی"
         verbose_name_plural = "تقویم تعطیلات رسمی"
         ordering = ['date']
+
+# ===============================================================
+# مدل مرخصی‌ها (Leave)
+# ===============================================================
 class Leave(models.Model):
     class LeaveType(models.TextChoices):
         ENTITLED = 'ENT', 'استحقاقی'
         INCENTIVE = 'INC', 'تشویقی'
         SICK = 'SIC', 'استعلاجی'
         OTHER = 'OTH', 'سایر'
-    soldier = models.ForeignKey(Soldier, on_delete=models.CASCADE, verbose_name="سرباز")
+    soldier = models.ForeignKey(Soldier, on_delete=models.CASCADE, related_name='leave_set', verbose_name="سرباز")
     leave_type = models.CharField(max_length=3, choices=LeaveType.choices, default=LeaveType.ENTITLED, verbose_name="نوع مرخصی")
     start_date = models.DateField(verbose_name="تاریخ شروع")
     end_date = models.DateField(verbose_name="تاریخ پایان")
@@ -207,12 +210,22 @@ class Leave(models.Model):
     holiday_days_count = models.PositiveIntegerField(default=0, verbose_name="تعداد روزهای تعطیل در بازه")
     travel_days_count = models.PositiveIntegerField(default=0, verbose_name="تعداد روزهای بین راهی محاسبه شده")
     description = models.TextField(blank=True, null=True, verbose_name="توضیحات / مقصد")
+    
     def __str__(self):
         return f"مرخصی {self.get_leave_type_display()} برای {self.soldier.last_name} از {self.start_date} تا {self.end_date}"
+
     def save(self, *args, **kwargs):
         if self.start_date and self.end_date and self.start_date <= self.end_date:
             total_days = (self.end_date - self.start_date).days + 1
-            self.holiday_days_count = Holiday.objects.filter(date__range=[self.start_date, self.end_date]).count()
+            leave_dates = [self.start_date + datetime.timedelta(days=i) for i in range(total_days)]
+            official_holidays_in_range = set(Holiday.objects.filter(date__in=leave_dates).values_list('date', flat=True))
+            non_working_days_count = 0
+            for day in leave_dates:
+                is_friday = (day.weekday() == 4)
+                is_official_holiday = (day in official_holidays_in_range)
+                if is_friday or is_official_holiday:
+                    non_working_days_count += 1
+            self.holiday_days_count = non_working_days_count
         else:
             total_days = 0
             self.holiday_days_count = 0
@@ -223,10 +236,15 @@ class Leave(models.Model):
         entitled_days = total_days - self.holiday_days_count - self.incentive_days_used - self.travel_days_count
         self.entitled_days_used = max(0, entitled_days)
         super().save(*args, **kwargs)
+        
     class Meta:
         verbose_name = "مرخصی"
         verbose_name_plural = "مرخصی‌ها"
         ordering = ['-start_date']
+
+# ===============================================================
+# مدل تنظیمات کلی سیستم (SystemConfiguration)
+# ===============================================================
 class SystemConfiguration(SingletonModel):
     local_residence_max_km = models.PositiveIntegerField(default=50, verbose_name="حداکثر مسافت برای بومی بودن (کیلومتر)")
     non_local_travel_leave_days = models.PositiveIntegerField(default=2, verbose_name="تعداد روز مرخصی بین راهی برای غیربومی")
@@ -237,6 +255,10 @@ class SystemConfiguration(SingletonModel):
         return "تنظیمات سیستم"
     class Meta:
         verbose_name = "تنظیمات سیستم"
+
+# ===============================================================
+# مدل برای ثبت تغییرات مدت خدمت (کسر یا اضافه)
+# ===============================================================
 class ServiceAdjustment(models.Model):
     class AdjustmentType(models.TextChoices):
         BASIJ_REDUCTION = 'BR', 'کسر خدمت بسیج'
@@ -256,6 +278,10 @@ class ServiceAdjustment(models.Model):
         verbose_name = "تغییر مدت خدمت"
         verbose_name_plural = "تغییرات مدت خدمت"
         ordering = ['-created_at']
+
+# ===============================================================
+# مدل برای ثبت دوره‌های غیبت سربازان
+# ===============================================================
 class Absence(models.Model):
     soldier = models.ForeignKey(Soldier, on_delete=models.CASCADE, related_name='absences', verbose_name="سرباز")
     start_date = models.DateField(verbose_name="تاریخ شروع غیبت")
