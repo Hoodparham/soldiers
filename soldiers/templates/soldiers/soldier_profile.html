@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>پروفایل {{ soldier.first_name }} {{ soldier.last_name }}</title>
+    <style>
+        body { font-family: Tahoma, sans-serif; background-color: #f9f9f9; }
+        .container { max-width: 900px; margin: 20px auto; background: #fff; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .header { display: flex; align-items: flex-start; border-bottom: 2px solid #eee; padding-bottom: 15px; }
+        .profile-pic { width: 150px; height: 150px; border-radius: 50%; border: 3px solid #ccc; object-fit: cover; margin-left: 20px; }
+        .header-info h1 { margin: 0; }
+        .header-info p { color: #555; }
+        .details { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px; }
+        .info-item { background: #f2f2f2; padding: 10px; border-radius: 5px; }
+        .info-item strong { display: block; margin-bottom: 5px; color: #333; }
+        .actions { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; }
+        .back-link { text-decoration: none; color: #007bff; }
+        
+        /* استایل دکمه چاپ */
+        .print-button {
+            padding: 10px 20px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: Tahoma, sans-serif;
+            font-size: 16px;
+        }
+        .print-button:hover {
+            background-color: #218838;
+        }
+
+        /* این بخش فقط زمان چاپ اعمال می‌شود */
+        @media print {
+            .actions, form, h3 {
+                display: none;
+            }
+            body {
+                background-color: #fff;
+                font-size: 12pt;
+            }
+            .container {
+                box-shadow: none;
+                border: 1px solid #000;
+                margin: 0;
+                max-width: 100%;
+                padding: 10px;
+            }
+            .profile-pic {
+                border-color: #000;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="{% if soldier.profile_picture %}{{ soldier.profile_picture.url }}{% else %}/media/default.png{% endif %}" alt="عکس پرسنلی" class="profile-pic">
+            <div class="header-info">
+                <h1>{{ soldier.get_rank_display }} {{ soldier.first_name }} {{ soldier.last_name }}</h1>
+                <p>شماره پرسنلی: {{ soldier.personnel_id }}</p>
+                <p>وضعیت: {{ soldier.get_status_display }}</p>
+            </div>
+        </div>
+
+        <h3>آپلود عکس جدید:</h3>
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="file" name="profile_picture" accept="image/*">
+            <button type="submit">ذخیره عکس</button>
+        </form>
+
+        <div class="details">
+            <div class="info-item"><strong>نام پدر:</strong> {{ soldier.father_name }}</div>
+            <div class="info-item"><strong>شماره ملی:</strong> {{ soldier.national_id }}</div>
+            <div class="info-item"><strong>تاریخ تولد:</strong> {{ soldier.birth_date|date:"Y/m/d" }}</div>
+            <div class="info-item"><strong>محل خدمت:</strong> {{ soldier.current_unit }}</div>
+            <div class="info-item"><strong>تاریخ اعزام:</strong> {{ soldier.dispatch_date|date:"Y/m/d" }}</div>
+            <div class="info-item"><strong>تاریخ ترخیص نهایی:</strong> {{ soldier.final_discharge_date|date:"Y/m/d" }}</div>
+        </div>
+
+        <div class="actions">
+            <button class="print-button" onclick="window.print()">چاپ خلاصه پرونده</button>
+            <a href="{% url 'soldiers:soldier-list' %}" class="back-link">→ بازگشت به لیست سربازان</a>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>لیست سربازان</title>
+    <style>
+        body { font-family: Tahoma, sans-serif; padding: 20px; font-size: 14px; background-color: #f4f7f6; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background-color: #fff; box-shadow: 0 2px 3px rgba(0,0,0,0.1); }
+        th, td { border: 1px solid #ddd; padding: 10px 12px; text-align: right; }
+        thead { background-color: #e9ecef; font-weight: bold; color: #495057; }
+        tbody tr:nth-child(even) { background-color: #f9f9f9; }
+        tbody tr:hover { background-color: #f1f1f1; }
+        h1 { color: #333; text-align: center; }
+        .clickable-row { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h1>لیست کلیه سربازان فعال</h1>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>ردیف</th>
+                <th>شماره پرونده</th>
+                <th>درجه</th>
+                <th>نام و نام خانوادگی</th>
+                <th>نام پدر</th>
+                <th>محل خدمت</th>
+                <th>استحقاقی استفاده شده</th>
+                <th>استحقاقی باقی‌مانده</th>
+                <th>تشویقی استفاده شده</th>
+                <th>تاریخ شروع خدمت</th>
+                <th>تاریخ پایان خدمت</th>
+                <th>مجموع کسر خدمت (روز)</th>
+                <th>مجموع اضافه خدمت (روز)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for soldier in soldier_list %}
+            <tr class="clickable-row" onclick="window.location='{% url 'soldiers:soldier-profile' soldier.id %}';">
+                <td>{{ forloop.counter }}</td>
+                <td>{{ soldier.file_number|default:"-" }}</td>
+                <td>{{ soldier.get_rank_display }}</td>
+                <td>{{ soldier.first_name }} {{ soldier.last_name }}</td>
+                <td>{{ soldier.father_name }}</td>
+                <td>{{ soldier.current_unit }}</td>
+                <td>{{ soldier.total_entitled_leave_used|floatformat:1 }}</td>
+                <td>{{ soldier.remaining_entitled_leave|floatformat:1 }}</td>
+                <td>{{ soldier.total_incentive_leave_used }}</td>
+                <td>{{ soldier.dispatch_date|date:"Y/m/d" }}</td>
+                <td>{{ soldier.final_discharge_date|date:"Y/m/d" }}</td>
+                <td>{{ soldier.total_reduction_days }}</td>
+                <td>{{ soldier.total_addition_days }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="13" style="text-align: center; padding: 20px;">هیچ سرباز فعالی یافت نشد.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</body>
+</html>
