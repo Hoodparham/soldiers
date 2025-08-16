@@ -1,9 +1,8 @@
 from django.contrib import admin
 from django import forms
-from .models import Soldier, Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence
+from .models import Soldier, Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence, NonLocalPlan
 from jalali_date.widgets import AdminJalaliDateWidget
 from solo.admin import SingletonModelAdmin
-
 # --- فرم و پنل مدیریت برای مدل Soldier ---
 class SoldierAdminForm(forms.ModelForm):
     class Meta:
@@ -85,9 +84,14 @@ class LeaveAdminForm(forms.ModelForm):
 @admin.register(Leave)
 class LeaveAdmin(admin.ModelAdmin):
     form = LeaveAdminForm
-    list_display = ('soldier', 'leave_type', 'start_date', 'end_date', 'entitled_days_used')
+    list_display = ('leave_id', 'soldier', 'leave_type', 'start_date', 'end_date', 'entitled_days_used')
     list_filter = ('leave_type', 'soldier__last_name')
     autocomplete_fields = ['soldier']
+     # این فیلد فقط خواندنی است و به صورت خودکار ساخته می‌شود
+    readonly_fields = ('leave_id', 'entitled_days_used', 'holiday_days_count', 'travel_days_count')
+    # --- بخش جدید برای اتصال فایل JS ---
+class Media:
+    js = ('soldiers/js/leave_admin.js',)
 
 # --- فرم و پنل مدیریت برای مدل Absence ---
 class AbsenceAdminForm(forms.ModelForm):
@@ -112,6 +116,10 @@ class ServiceAdjustmentAdmin(admin.ModelAdmin):
     list_display = ('soldier', 'adjustment_type', 'months', 'days', 'created_at')
     list_filter = ('adjustment_type', 'soldier__last_name')
     autocomplete_fields = ['soldier']
+@admin.register(NonLocalPlan)
+class NonLocalPlanAdmin(admin.ModelAdmin):
+    list_display = ('name', 'min_distance_km', 'max_distance_km', 'travel_leave_days_per_season')
 
 # --- پنل مدیریت برای مدل SystemConfiguration ---
 admin.site.register(SystemConfiguration, SingletonModelAdmin)
+
