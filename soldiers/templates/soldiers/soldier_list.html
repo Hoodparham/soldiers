@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
+{% load jalali_tags soldiers_tags %} {# <-- فیلتر جدید ما اضافه شد #}
 <head>
     <meta charset="UTF-8">
     <title>لیست سربازان</title>
@@ -14,25 +15,15 @@
         h1 { color: #333; text-align: center; }
         .clickable-row { cursor: pointer; }
         .actions { margin-bottom: 20px; text-align: left; }
-        .excel-button {
-            display: inline-block;
-            padding: 10px 20px;
-            background-color: #1d6f42;
-            color: white;
-            text-decoration: none;
-            border-radius: 5px;
-            font-weight: bold;
-        }
+        .excel-button { display: inline-block; padding: 10px 20px; background-color: #1d6f42; color: white; text-decoration: none; border-radius: 5px; font-weight: bold; }
     </style>
 </head>
 <body>
 <div class="container">
     <h1>لیست کلیه سربازان فعال</h1>
-    
     <div class="actions">
         <a href="{% url 'soldiers:export-excel' %}" class="excel-button">خروجی اکسل</a>
     </div>
-
     <table>
         <thead>
             <tr>
@@ -54,19 +45,19 @@
         <tbody>
             {% for soldier in soldier_list %}
             <tr class="clickable-row" onclick="window.location='{% url 'soldiers:soldier-profile' soldier.id %}';">
-                <td>{{ forloop.counter }}</td>
-                <td>{{ soldier.file_number|default:"-" }}</td>
+                <td>{{ forloop.counter|to_persian_digits }}</td>
+                <td>{{ soldier.file_number|default:"-"|to_persian_digits }}</td>
                 <td>{{ soldier.get_rank_display }}</td>
                 <td>{{ soldier.first_name }} {{ soldier.last_name }}</td>
                 <td>{{ soldier.father_name }}</td>
                 <td>{{ soldier.current_unit }}</td>
-                <td>{{ soldier.total_entitled_leave_used|floatformat:1 }}</td>
-                <td>{{ soldier.remaining_entitled_leave|floatformat:1 }}</td>
-                <td>{{ soldier.total_incentive_leave_used }}</td>
-                <td>{{ soldier.dispatch_date|date:"Y/m/d" }}</td>
-                <td>{{ soldier.final_discharge_date|date:"Y/m/d" }}</td>
-                <td>{{ soldier.total_reduction_days }}</td>
-                <td>{{ soldier.total_addition_days }}</td>
+                <td>{{ soldier.total_entitled_leave_used|floatformat:1|to_persian_digits }}</td>
+                <td>{{ soldier.remaining_entitled_leave|floatformat:1|to_persian_digits }}</td>
+                <td>{{ soldier.total_incentive_leave_used|to_persian_digits }}</td>
+                <td>{{ soldier.dispatch_date|to_jalali:'%Y/%m/%d'|to_persian_digits }}</td>
+                <td>{{ soldier.final_discharge_date|to_jalali:'%Y/%m/%d'|to_persian_digits }}</td>
+                <td>{{ soldier.total_reduction_days|to_persian_digits }}</td>
+                <td>{{ soldier.total_addition_days|to_persian_digits }}</td>
             </tr>
             {% empty %}
             <tr>

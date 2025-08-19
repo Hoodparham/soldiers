@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
+{% load jalali_tags soldiers_tags %} {# <-- فیلتر جدید ما اضافه شد #}
 <head>
     <meta charset="UTF-8">
     <title>پرونده پرسنلی - {{ soldier.first_name }} {{ soldier.last_name }}</title>
     <style>
         body { font-family: Tahoma, sans-serif; background-color: #e9ecef; margin: 0; padding: 20px; }
         .page-container { max-width: 8.5in; min-height: 11in; margin: 20px auto; background: #fff; padding: 40px; border-radius: 5px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .print-header { display: none; }
         .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #343a40; padding-bottom: 15px; margin-bottom: 20px; }
         .header-info h1 { margin: 0; font-size: 24px; color: #343a40; }
         .header-info p { color: #6c757d; margin: 5px 0; }
-        .profile-pic-container { width: 150px; height: 180px; border: 1px solid #dee2e6; text-align: center; padding: 5px; background-color: #f8f9fa; }
+        .profile-pic-container { width: 150px; height: 180px; border: 1px solid #dee2e6; text-align: center; padding: 5px; background-color: #f8f9fa; flex-shrink: 0; }
         .profile-pic { width: 100%; height: 100%; object-fit: cover; }
-        .section { margin-bottom: 30px; }
+        .section { margin-bottom: 25px; }
         .section-title { font-size: 18px; font-weight: bold; color: #495057; border-bottom: 1px solid #dee2e6; padding-bottom: 8px; margin-bottom: 15px; }
         .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
         .info-item { background: #f8f9fa; padding: 12px; border-radius: 5px; border-left: 4px solid #007bff; }
@@ -23,19 +25,33 @@
         
         @media print {
             body { background-color: #fff; padding: 0; font-size: 10pt; }
-            .page-container { box-shadow: none; border: 1px solid #000; margin: 0; padding: 0.5in; border-radius: 0; }
+            .page-container { box-shadow: none; border: 1px solid #000; margin: 0; width: 100%; max-width: 100%; padding: 0.5in; border-radius: 0; }
             .actions, .upload-form { display: none; }
-            .info-item { background: #f2f2f2; border-left-color: #ccc; }
+            .print-header { display: flex; justify-content: space-between; align-items: center; padding: 0 0 10px 0; border-bottom: 1px solid #ccc; margin-bottom: 15px; }
+            .print-header .logo { font-weight: bold; color: #555; }
+            .print-header .report-date { text-align: left; color: #555; font-size: 9pt; }
+            .header-info h1 { font-size: 18pt; }
+            .section { margin-bottom: 20px; }
+            .section-title { font-size: 14pt; margin-bottom: 10px; }
+            .info-grid { gap: 10px; }
+            .info-item { padding: 8px; font-size: 9pt; border: 1px solid #eee; background: #fff; }
+            .profile-pic-container { border-color: #999; }
         }
     </style>
 </head>
 <body>
     <div class="page-container">
+        <div class="print-header">
+            <div class="logo">خلاصه پرونده پرسنلی</div>
+            <div class="report-date">
+                <strong>تاریخ گزارش:</strong> {{ report_datetime|to_persian_digits }}
+            </div>
+        </div>
         <div class="header">
             <div class="header-info">
                 <h1>{{ soldier.get_rank_display }} {{ soldier.first_name }} {{ soldier.last_name }}</h1>
-                <p><strong>شماره پرسنلی:</strong> {{ soldier.personnel_id }}</p>
-                <p><strong>کد ملی:</strong> {{ soldier.national_id }}</p>
+                <p><strong>شماره پرسنلی:</strong> {{ soldier.personnel_id|to_persian_digits }}</p>
+                <p><strong>کد ملی:</strong> {{ soldier.national_id|to_persian_digits }}</p>
                 <p><strong>وضعیت:</strong> {{ soldier.get_status_display }}</p>
             </div>
             <div class="profile-pic-container">
@@ -46,21 +62,21 @@
         <div class="section">
             <h2 class="section-title">خلاصه وضعیت خدمتی</h2>
             <div class="info-grid">
-                <div class="info-item"><strong>تاریخ اعزام:</strong> {{ soldier.dispatch_date|date:"Y/m/d" }}</div>
-                <div class="info-item"><strong>تاریخ ترخیص نهایی:</strong> {{ soldier.final_discharge_date|date:"Y/m/d" }}</div>
-                <div class="info-item"><strong>روزهای باقی‌مانده:</strong> {{ soldier.remaining_service_days }}</div>
-                <div class="info-item"><strong>مجموع کسر خدمت:</strong> {{ soldier.total_reduction_days }} روز</div>
-                <div class="info-item"><strong>مجموع اضافه خدمت:</strong> {{ soldier.total_addition_days }} روز</div>
+                <div class="info-item"><strong>تاریخ اعزام:</strong> {{ soldier.dispatch_date|to_jalali:'%Y/%m/%d'|to_persian_digits }}</div>
+                <div class="info-item"><strong>تاریخ ترخیص نهایی:</strong> {{ soldier.final_discharge_date|to_jalali:'%Y/%m/%d'|to_persian_digits }}</div>
+                <div class="info-item"><strong>روزهای باقی‌مانده:</strong> {{ soldier.remaining_service_days|to_persian_digits }}</div>
+                <div class="info-item"><strong>مجموع کسر خدمت:</strong> {{ soldier.total_reduction_days|to_persian_digits }} روز</div>
+                <div class="info-item"><strong>مجموع اضافه خدمت:</strong> {{ soldier.total_addition_days|to_persian_digits }} روز</div>
             </div>
         </div>
 
         <div class="section">
             <h2 class="section-title">خلاصه وضعیت مرخصی‌ها</h2>
             <div class="info-grid">
-                <div class="info-item"><strong>استحقاقی تا به امروز:</strong> {{ soldier.entitled_leave_allowance_so_far|floatformat:1 }} روز</div>
-                <div class="info-item"><strong>استحقاقی استفاده شده:</strong> {{ soldier.total_entitled_leave_used|floatformat:1 }} روز</div>
-                <div class="info-item"><strong>استحقاقی باقی‌مانده:</strong> {{ soldier.remaining_entitled_leave|floatformat:1 }} روز</div>
-                <div class="info-item"><strong>تشویقی استفاده شده:</strong> {{ soldier.total_incentive_leave_used }} روز</div>
+                <div class="info-item"><strong>استحقاقی تا به امروز:</strong> {{ soldier.entitled_leave_allowance|floatformat:1|to_persian_digits }} روز</div>
+                <div class="info-item"><strong>استحقاقی استفاده شده:</strong> {{ soldier.total_entitled_leave_used|floatformat:1|to_persian_digits }} روز</div>
+                <div class="info-item"><strong>استحقاقی باقی‌مانده:</strong> {{ soldier.remaining_entitled_leave|floatformat:1|to_persian_digits }} روز</div>
+                <div class="info-item"><strong>تشویقی استفاده شده:</strong> {{ soldier.total_incentive_leave_used|to_persian_digits }} روز</div>
             </div>
         </div>
 
@@ -68,7 +84,7 @@
             <h2 class="section-title">اطلاعات شناسنامه‌ای و سازمانی</h2>
             <div class="info-grid">
                 <div class="info-item"><strong>نام پدر:</strong> {{ soldier.father_name }}</div>
-                <div class="info-item"><strong>تاریخ تولد:</strong> {{ soldier.birth_date|date:"Y/m/d" }}</div>
+                <div class="info-item"><strong>تاریخ تولد:</strong> {{ soldier.birth_date|to_jalali:'%Y/%m/%d'|to_persian_digits }}</div>
                 <div class="info-item"><strong>یگان خدمتی:</strong> {{ soldier.current_unit }}</div>
                 <div class="info-item"><strong>مدرک تحصیلی:</strong> {{ soldier.get_education_display }}</div>
             </div>

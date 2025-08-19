@@ -1,4 +1,4 @@
-# soldiers/views.py (نسخه نهایی با قابلیت خروجی اکسل)
+# soldiers/views.py (نسخه نهایی با قابلیت ارسال تاریخ گزارش)
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.admin.views.decorators import staff_member_required
@@ -39,7 +39,9 @@ def soldier_profile_view(request, soldier_id):
             soldier.save()
 
     context = {
-        'soldier': soldier
+        'soldier': soldier,
+        # تاریخ و ساعت فعلی را به صورت شمسی برای نمایش در گزارش اضافه می‌کنیم
+        'report_datetime': jdatetime.datetime.now().strftime('%Y/%m/%d ساعت %H:%M'),
     }
     return render(request, 'soldiers/soldier_profile.html', context)
 
@@ -56,7 +58,6 @@ def export_soldiers_to_excel(request):
     sheet.title = "لیست سربازان فعال"
     sheet.sheet_view.rightToLeft = True # راست‌چین کردن شیت
 
-    # تعریف هدرها
     headers = [
         "ردیف", "شماره پرونده", "درجه", "نام", "نام خانوادگی", "نام پدر", 
         "محل خدمت", "استحقاقی استفاده شده", "استحقاقی باقی‌مانده", 
@@ -64,7 +65,6 @@ def export_soldiers_to_excel(request):
         "مجموع کسر خدمت (روز)", "مجموع اضافه خدمت (روز)"
     ]
     
-    # استایل برای هدر
     header_font = Font(bold=True)
     header_alignment = Alignment(horizontal='center')
 
@@ -73,8 +73,11 @@ def export_soldiers_to_excel(request):
         cell.font = header_font
         cell.alignment = header_alignment
 
-    # نوشتن داده‌های هر سرباز
     for row_num, soldier in enumerate(soldiers, 2):
+        # تبدیل تاریخ‌های میلادی به شمسی برای نمایش در اکسل
+        dispatch_date_jalali = jdatetime.date.fromgregorian(date=soldier.dispatch_date).strftime('%Y/%m/%d') if soldier.dispatch_date else ""
+        final_discharge_date_jalali = jdatetime.date.fromgregorian(date=soldier.final_discharge_date).strftime('%Y/%m/%d') if soldier.final_discharge_date else ""
+        
         sheet.cell(row=row_num, column=1, value=row_num - 1)
         sheet.cell(row=row_num, column=2, value=soldier.file_number)
         sheet.cell(row=row_num, column=3, value=soldier.get_rank_display())
@@ -85,12 +88,11 @@ def export_soldiers_to_excel(request):
         sheet.cell(row=row_num, column=8, value=f"{soldier.total_entitled_leave_used:.1f}")
         sheet.cell(row=row_num, column=9, value=f"{soldier.remaining_entitled_leave:.1f}")
         sheet.cell(row=row_num, column=10, value=soldier.total_incentive_leave_used)
-        sheet.cell(row=row_num, column=11, value=soldier.dispatch_date.strftime('%Y-%m-%d') if soldier.dispatch_date else "")
-        sheet.cell(row=row_num, column=12, value=soldier.final_discharge_date.strftime('%Y-%m-%d') if soldier.final_discharge_date else "")
+        sheet.cell(row=row_num, column=11, value=dispatch_date_jalali)
+        sheet.cell(row=row_num, column=12, value=final_discharge_date_jalali)
         sheet.cell(row=row_num, column=13, value=soldier.total_reduction_days)
         sheet.cell(row=row_num, column=14, value=soldier.total_addition_days)
 
-    # آماده‌سازی پاسخ HTTP برای دانلود فایل
     response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     response['Content-Disposition'] = 'attachment; filename="soldiers_list.xlsx"'
     
@@ -104,7 +106,6 @@ def export_soldiers_to_excel(request):
 
 @staff_member_required
 def update_holidays_view(request):
-    # ... (کد این تابع بدون تغییر)
     current_jalali_year = jdatetime.date.today().year
     out = StringIO()
     try:
@@ -116,7 +117,6 @@ def update_holidays_view(request):
     return redirect('admin:index')
 
 def check_travel_leave_eligibility(request):
-    # ... (کد این تابع بدون تغییر)
     soldier_id = request.GET.get('soldier_id')
     date_str = request.GET.get('start_date')
     data = {'is_eligible': False}
