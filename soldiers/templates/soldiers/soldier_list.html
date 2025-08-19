@@ -5,6 +5,7 @@
     <title>لیست سربازان</title>
     <style>
         body { font-family: Tahoma, sans-serif; padding: 20px; font-size: 14px; background-color: #f4f7f6; }
+        .container { max-width: 95%; margin: auto; }
         table { width: 100%; border-collapse: collapse; margin-top: 20px; background-color: #fff; box-shadow: 0 2px 3px rgba(0,0,0,0.1); }
         th, td { border: 1px solid #ddd; padding: 10px 12px; text-align: right; }
         thead { background-color: #e9ecef; font-weight: bold; color: #495057; }
@@ -12,12 +13,26 @@
         tbody tr:hover { background-color: #f1f1f1; }
         h1 { color: #333; text-align: center; }
         .clickable-row { cursor: pointer; }
+        .actions { margin-bottom: 20px; text-align: left; }
+        .excel-button {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: #1d6f42;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
-
+<div class="container">
     <h1>لیست کلیه سربازان فعال</h1>
     
+    <div class="actions">
+        <a href="{% url 'soldiers:export-excel' %}" class="excel-button">خروجی اکسل</a>
+    </div>
+
     <table>
         <thead>
             <tr>
@@ -60,6 +75,6 @@
             {% endfor %}
         </tbody>
     </table>
-
+</div>
 </body>
 </html>

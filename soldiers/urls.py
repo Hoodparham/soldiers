@@ -1,17 +1,15 @@
 # soldiers/urls.py
 
 from django.urls import path
-from . import views
+from . import views # This import is correct here
 
 app_name = 'soldiers'
 
 urlpatterns = [
-    # آدرس اصلی (/) به homepage متصل است
     path('', views.homepage_view, name='homepage'),
-    
-    # آدرس /list/ به لیست سربازان متصل است
     path('list/', views.soldier_list_view, name='soldier-list'),
-    
-    # آدرس /profile/ID/ به پروفایل سرباز متصل است
     path('profile/<int:soldier_id>/', views.soldier_profile_view, name='soldier-profile'),
+    path('export/excel/', views.export_soldiers_to_excel, name='export-excel'),
+    path('update-holidays/', views.update_holidays_view, name='update-holidays'),
+    path('ajax/check-travel-leave/', views.check_travel_leave_eligibility, name='ajax-check-travel-leave'),
 ]
