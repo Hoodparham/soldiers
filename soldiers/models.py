@@ -1,4 +1,4 @@
-# soldiers/models.py (نسخه نهایی، تولیدی و کامل)
+# soldiers/models.py (نسخه نهایی با الگوریتم صحیح محاسبه تاریخ)
 
 import datetime
 import uuid
@@ -94,23 +94,47 @@ class Soldier(models.Model):
 
     @property
     def final_discharge_date(self):
+        """محاسبه تاریخ ترخیص نهایی بر اساس الگوریتم دو مرحله‌ای (اول ماه، سپس روز) با استفاده از منطق تقویم شمسی"""
         if not self.dispatch_date: return None
+        
         config = SystemConfiguration.get_solo()
-        total_months = config.base_service_duration_months
-        total_days = 0
+        
+        total_months_adj = config.base_service_duration_months
         if self.marital_status == self.MaritalStatus.MARRIED:
-            total_months -= config.married_soldier_reduction_months
+            total_months_adj -= config.married_soldier_reduction_months
         if self.is_non_local:
-            total_months -= config.non_local_reduction_months
+            total_months_adj -= config.non_local_reduction_months
+            
+        total_days_adj = 0
         for adj in self.adjustments.all():
             reduction_types = [ServiceAdjustment.AdjustmentType.BASIJ_REDUCTION, ServiceAdjustment.AdjustmentType.FATHER_SERVICE_REDUCTION]
             if adj.adjustment_type in reduction_types:
-                total_months -= adj.months
-                total_days -= adj.days
+                total_months_adj -= adj.months
+                total_days_adj -= adj.days
             else:
-                total_months += adj.months
-                total_days += adj.days
-        return self.dispatch_date + relativedelta(months=total_months, days=total_days)
+                total_months_adj += adj.months
+                total_days_adj += adj.days
+        
+        start_jalali = jdatetime.date.fromgregorian(date=self.dispatch_date)
+        
+        # محاسبه دستی ماه و سال جدید در سیستم شمسی
+        new_year = start_jalali.year + (start_jalali.month + total_months_adj - 1) // 12
+        new_month = (start_jalali.month + total_months_adj - 1) % 12 + 1
+        new_day = start_jalali.day
+        
+        # اطمینان از اینکه روز در ماه جدید معتبر است (برای ماه اسفند)
+        try:
+            intermediate_jalali_date = jdatetime.date(new_year, new_month, new_day)
+        except ValueError:
+            # اگر روز نامعتبر بود (مثلا ۳۰ اسفند در سال غیر کبیسه)، به آخرین روز ماه می‌رویم
+            last_day_of_month = jdatetime.date.j_days_in_month[new_month-1]
+            if new_month == 12 and not jdatetime.date(new_year, 1, 1).isleap():
+                last_day_of_month = 29
+            intermediate_jalali_date = jdatetime.date(new_year, new_month, last_day_of_month)
+
+        final_jalali_date = intermediate_jalali_date + datetime.timedelta(days=total_days_adj)
+        
+        return final_jalali_date.togregorian()
 
     @property
     def total_service_days(self):
@@ -246,21 +270,23 @@ class Leave(models.Model):
             non_working_days_count = 0
             for day in leave_dates:
                 j_day = jdatetime.date.fromgregorian(date=day)
-                is_friday = (j_day.weekday() == 6)
-                is_official_holiday = (day in official_holidays_in_range)
-                if is_friday or is_official_holiday:
+                if j_day.weekday() == 6 or day in official_holidays_in_range:
                     non_working_days_count += 1
             self.holiday_days_count = non_working_days_count
+            remaining_work_days = total_days - self.holiday_days_count
+            remaining_work_days -= self.incentive_days_used
+            self.travel_days_count = 0
+            if self.use_travel_leave:
+                plan = self.soldier.get_active_non_local_plan()
+                if plan:
+                    eligible_travel_days = plan.travel_leave_days_per_season
+                    self.travel_days_count = min(max(0, remaining_work_days), eligible_travel_days)
+            self.entitled_days_used = total_days - self.holiday_days_count - self.incentive_days_used - self.travel_days_count
+            self.entitled_days_used = max(0, self.entitled_days_used)
         else:
-            total_days = 0
+            self.entitled_days_used = 0
             self.holiday_days_count = 0
-        self.travel_days_count = 0
-        if self.use_travel_leave:
-            plan = self.soldier.get_active_non_local_plan()
-            if plan:
-                self.travel_days_count = plan.travel_leave_days_per_season
-        entitled_days = total_days - self.holiday_days_count - self.incentive_days_used - self.travel_days_count
-        self.entitled_days_used = max(0, entitled_days)
+            self.travel_days_count = 0
         super().save(*args, **kwargs)
 
     class Meta:
