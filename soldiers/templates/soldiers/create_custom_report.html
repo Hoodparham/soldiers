@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>ساخت گزارش دلخواه</h2>
+<form method="post">
+  {% csrf_token %}
+  <div>
+    <label>نام گزارش:</label>
+    <input type="text" name="report_name" required style="margin-bottom:1em;">
+  </div>
+  <div>
+    <strong>انتخاب فیلدهای گزارش:</strong>
+    <ul style="list-style:none; padding-right:0;">
+      {% for model in model_fields %}
+        <li style="margin-bottom:1em;">
+          <strong>{{ model.label }}</strong>
+          <ul style="list-style:none; padding-right:1em;">
+            {% for field in model.fields %}
+              <li>
+                <label>
+                  <input type="checkbox" name="fields" value="{{ model.model }}.{{ field.name }}">
+                  {{ field.verbose }}
+                </label>
+              </li>
+            {% endfor %}
+          </ul>
+        </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <button type="submit" class="btn btn-success" style="margin-top:1em;">ذخیره گزارش</button>
+</form>
+<hr>
+<h3>گزارش‌های ساخته‌شده:</h3>
+<ul>
+  {% for report in reports %}
+    <li>{{ report.name }}</li>
+  {% empty %}
+    <li>هنوز گزارشی ساخته نشده است.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

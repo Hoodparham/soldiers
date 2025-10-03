@@ -1,0 +1,15 @@
+.\venv\Scripts\activate    جهت فعال شدن مجدد ویرچوال اینوایرمنت پایتون در پوشه پروژه 
+pip install django waitress psycopg2-binary whitenoise جهت نصب سرور اپلیکیشن برای ویندوز
+CREATE DATABASE myprojectdb; جهت ساخت دیتابیس در sql shel
+CREATE USER myprojectuser WITH PASSWORD 'password'; جهت ساخت یوزر و پسورد برای اسکیول
+GRANT ALL PRIVILEGES ON DATABASE myprojectdb TO myprojectuser; جهت دادن دسترسی به یوزر جدید
+\q جهت خروج از محیط دستور
+
+git add soldiers جهت اضافه نمودن پوشه مورد نظر در پروژه جهت ترک تغییرات توسط گیت
+commit -m "all dates view in all pannels will be in jalai format" جهت کامیت کردن تغییرات صورت گرفته جهت رجوع در آینده
+python manage.py makemigrations
+python manage.py migrate 
+python manage.py runserver این دستورات را به ترتیب جهت ران کردن سرور اجرا می کنیم
+http://127.0.0.1:8000/admin آدرس جهت مرورگر پس از ران کردن سرور  
+waitress-serve --host 127.0.0.1 --port 8000 vazife.wsgi:application
+python manage.py import_soldiers "soldiers_data.xlsx"

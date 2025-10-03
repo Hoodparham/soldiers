@@ -1,12 +1,40 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <title>سامانه مدیریت سربازان وظیفه</title>
+    <title>سامانه مدیریت سربازان وظیفه بنیاد تعاون ستاد کل نیروهای مسلح</title>
     <style>
-        body { font-family: Tahoma, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f4f4f4; }
-        .container { text-align: center; }
-        h1 { color: #333; }
+        body {
+            /* استایل‌های ساختاری و فونت (ادغام شده) */
+            font-family: Tahoma, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+
+            /* استایل‌های پس‌زمینه (ادغام شده) */
+            background-color: #f4f4f4; /* این به عنوان رنگ پشتیبان عمل می‌کند اگر عکس لود نشود */
+            background-image: url("{% static 'images/login-background.jpg' %}");
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center center;
+            background-attachment: fixed;
+        }
+
+        .container {
+            text-align: center;
+            /* برای خوانایی بهتر روی عکس پس‌زمینه، می‌توانید یک پس‌زمینه نیمه‌شفاف به کادر اضافه کنید */
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 30px;
+            border-radius: 10px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
         .button {
             display: inline-block;
             padding: 15px 30px;
@@ -18,13 +46,17 @@
             text-decoration: none;
             transition: background-color 0.3s;
         }
-        .button:hover { background-color: #0056b3; }
+
+        .button:hover {
+            background-color: #0056b3;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>سامانه مدیریت سربازان وظیفه</h1>
-        <a href="{% url 'soldiers:soldier-list' %}" class="button">مشاهده لیست کلیه سربازان</a>
+        <a href="{% url 'soldiers:soldier-list' %}" class="btn btn-primary">لیست سربازان</a>
+        <a href="{% url 'soldiers:create-custom-report' %}" class="btn btn-warning" style="margin-right:1em;">ساخت گزارش دلخواه</a>
     </div>
 </body>
 </html>

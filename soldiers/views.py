@@ -6,11 +6,14 @@ from django.core.management import call_command
 from django.contrib import messages
 from io import StringIO, BytesIO
 import jdatetime
+from .models import CustomReport
 from .models import Soldier
 from django.http import JsonResponse, HttpResponse
 import datetime
 import openpyxl
 from openpyxl.styles import Font, Alignment
+from django.template.loader import render_to_string
+from django.shortcuts import HttpResponse
 
 # ===============================================================
 # Views مربوط به رابط کاربری (Frontend)
@@ -38,13 +41,47 @@ def soldier_profile_view(request, soldier_id):
             soldier.profile_picture = new_picture
             soldier.save()
 
+    from .models import CustomReport
+    reports = CustomReport.objects.all().order_by('-created_at')
     context = {
         'soldier': soldier,
-        # تاریخ و ساعت فعلی را به صورت شمسی برای نمایش در گزارش اضافه می‌کنیم
         'report_datetime': jdatetime.datetime.now().strftime('%Y/%m/%d ساعت %H:%M'),
+        'reports': reports,
     }
     return render(request, 'soldiers/soldier_profile.html', context)
 
+def create_custom_report_view(request):
+    # استخراج لیست مدل‌ها و فیلدهای هر مدل
+    from .models import Soldier, Leave, Absence, ServiceAdjustment, Holiday, NonLocalPlan, SystemConfiguration
+    model_fields = []
+    models_list = [
+        (Soldier, 'سرباز'),
+        (Leave, 'مرخصی'),
+        (Absence, 'غیبت'),
+        (ServiceAdjustment, 'تغییر خدمت'),
+        (Holiday, 'تعطیلی'),
+        (NonLocalPlan, 'طرح غیر بومی'),
+        (SystemConfiguration, 'تنظیمات سیستم'),
+    ]
+    for model, label in models_list:
+        fields = []
+        for field in model._meta.fields:
+            if field.name not in ['id', 'pk']:
+                verbose = field.verbose_name if field.verbose_name else field.name
+                fields.append({'name': field.name, 'verbose': verbose})
+        model_fields.append({'model': model.__name__, 'label': label, 'fields': fields})
+    if request.method == 'POST':
+        name = request.POST.get('report_name')
+        selected_fields = request.POST.getlist('fields')
+        if name and selected_fields:
+            CustomReport.objects.create(name=name, fields=selected_fields)
+            return redirect('soldiers:homepage')
+    reports = CustomReport.objects.all().order_by('-created_at')
+    context = {
+        'model_fields': model_fields,
+        'reports': reports,
+    }
+    return render(request, 'soldiers/create_custom_report.html', context)
 # ===============================================================
 # View جدید برای خروجی اکسل
 # ===============================================================
@@ -100,6 +137,33 @@ def export_soldiers_to_excel(request):
     
     return response
 
+def custom_report_view(request):
+    # لیست فیلدهای قابل انتخاب
+    field_options = [
+        ('personal', 'اطلاعات فردی'),
+        ('leave', 'مرخصی‌ها'),
+        ('absence', 'غیبت‌ها'),
+        ('adjustment', 'تغییرات خدمت'),
+    ]
+    selected_fields = request.GET.getlist('fields')
+    soldiers = Soldier.objects.all()
+    report_rows = []
+    for soldier in soldiers:
+        row = {'soldier': soldier}
+        if 'leave' in selected_fields:
+            row['leaves'] = list(soldier.leave_set.all())
+        if 'absence' in selected_fields:
+            row['absences'] = list(soldier.absences.all())
+        if 'adjustment' in selected_fields:
+            row['adjustments'] = list(soldier.adjustments.all())
+        report_rows.append(row)
+    context = {
+        'field_options': field_options,
+        'selected_fields': selected_fields,
+        'report_rows': report_rows,
+    }
+    return render(request, 'soldiers/custom_report.html', context)
+
 # ===============================================================
 # Views مربوط به عملیات‌های سفارشی ادمین و AJAX
 # ===============================================================
@@ -130,3 +194,43 @@ def check_travel_leave_eligibility(request):
         except (Soldier.DoesNotExist, ValueError):
             pass
     return JsonResponse(data)
+
+
+def soldier_print_summary(request, pk):
+    soldier = get_object_or_404(Soldier, pk=pk)
+    leaves_qs = soldier.leave_set.order_by('start_date')
+    absences_qs = soldier.absences.order_by('start_date')
+
+    leaves = []
+    for l in leaves_qs:
+        total_days = (l.end_date - l.start_date).days + 1 if l.start_date and l.end_date else 0
+        sick_days = total_days if l.leave_type == l.LeaveType.SICK else 0
+        leaves.append({
+            'start_date': l.start_date,
+            'end_date': l.end_date,
+            'entitled_days_used': l.entitled_days_used,
+            'holiday_days_count': l.holiday_days_count,
+            'incentive_days_used': l.incentive_days_used,
+            'travel_days_count': l.travel_days_count,
+            'sick_days': sick_days,
+        })
+
+    absences = []
+    for a in absences_qs:
+        gap_days = (a.end_date - a.start_date).days + 1 if a.start_date and a.end_date else 0
+        # find related addition (AWOL_ADDITION) if any
+        related_adj = soldier.adjustments.filter(adjustment_type= 'AA', reason__icontains=str(a.start_date)).first()
+        addition_days = related_adj.days if related_adj else 0
+        absences.append({
+            'start_date': a.start_date,
+            'end_date': a.end_date,
+            'gap_days': gap_days,
+            'addition_days': addition_days,
+        })
+
+    html = render_to_string('soldiers/print_summary.html', {
+        'soldier': soldier,
+        'leaves': leaves,
+        'absences': absences,
+    })
+    return HttpResponse(html)

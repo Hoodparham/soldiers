@@ -1,0 +1,9 @@
+/* soldiers/static/css/admin_custom.css */
+
+body {
+    background: #eef3f1 !important; /* یک رنگ سبز بسیار روشن برای پس‌زمینه */
+}
+
+#header {
+    background: #2c6e4a !important; /* یک رنگ سبز تیره‌تر برای هدر */
+}

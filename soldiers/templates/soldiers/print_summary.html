@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>خلاصه پرونده</title>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    body { font-family: Tahoma, Arial, sans-serif; font-size: 11px; color:#000; line-height:1.1 }
+    .header { display:flex; justify-content:space-between; align-items:flex-start; gap:8px }
+    .photo { width:90px; height:120px; border:1px solid #333; object-fit:cover }
+    .personnel { text-align:right; max-width: calc(100% - 110px); }
+    .personnel h2 { margin:0 0 2px 0; font-size:14px }
+    .meta { margin-bottom:6px; font-size:11px }
+    table { width:100%; border-collapse:collapse; margin-top:6px; table-layout:fixed; word-wrap:break-word }
+    th, td { border:1px solid #444; padding:4px; text-align:center; font-size:10.5px }
+    th { background:#f4f4f4 }
+    .small { font-size:10px }
+    .two-tables { display:block }
+    .note { margin-top:6px; font-size:10px }
+    .nowrap { white-space:nowrap; }
+
+    /* reduce spacing between header elements */
+    .meta div { margin-bottom:2px }
+    /* toolbar */
+    .print-toolbar { width:100%; display:flex; justify-content:flex-end; margin-bottom:8px; }
+    .print-btn { background:#007bff; color:#fff; border:none; padding:6px 10px; border-radius:4px; cursor:pointer; }
+    .print-btn:active { transform:translateY(1px); }
+
+    /* hide toolbar when printing */
+    @media print {
+      .print-toolbar { display:none; }
+      @page { margin: 10mm; }
+      body { font-size:10.5px }
+      .photo { width:80px; height:110px }
+      /* try to avoid page breaks inside tables */
+      table { page-break-inside: auto }
+      tr    { page-break-inside: avoid; page-break-after: auto }
+      thead { display:table-header-group }
+      tfoot { display:table-footer-group }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="left">
+      {% if soldier.profile_picture %}
+        <img src="{{ soldier.profile_picture.url }}" alt="عکس" class="photo">
+      {% else %}
+        <div class="photo"></div>
+      {% endif %}
+    </div>
+    <div class="personnel">
+      <h2>{{ soldier.first_name }} {{ soldier.last_name }}</h2>
+      <div class="meta">
+        <div>نام پدر: {{ soldier.father_name }}</div>
+        <div>تاریخ تولد: {{ soldier.birth_date }}</div>
+        <div>کد ملی: {{ soldier.national_id }}</div>
+        <div>تاریخ اعزام: {{ soldier.dispatch_date }}</div>
+        <div>محل اعزام: {{ soldier.dispatch_location }}</div>
+        <div>وضعیت بومی: {% if soldier.is_non_local %}غیر بومی{% else %}بومی{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="print-toolbar">
+    <button class="print-btn" onclick="window.print();">چاپ / Save as PDF</button>
+  </div>
+
+  <h3>جزئیات مرخصی‌ها</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>تاریخ شروع</th>
+        <th>تاریخ پایان</th>
+        <th>استحقاقی (روز)</th>
+        <th>روز تعطیل (روز)</th>
+        <th>تشویقی (روز)</th>
+        <th>توراهی (روز)</th>
+        <th>استعلاجی (روز)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for leave in leaves %}
+      <tr>
+        <td>{{ leave.start_date }}</td>
+        <td>{{ leave.end_date }}</td>
+        <td>{{ leave.entitled_days_used }}</td>
+        <td>{{ leave.holiday_days_count }}</td>
+        <td>{{ leave.incentive_days_used }}</td>
+        <td>{{ leave.travel_days_count }}</td>
+        <td>{{ leave.sick_days }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>غیبت‌ها و اضافه خدمت</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>تاریخ شروع غیبت</th>
+        <th>تاریخ پایان غیبت</th>
+        <th>تعداد روز خلا</th>
+        <th>تعداد روز اضافه خدمت</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a in absences %}
+      <tr>
+        <td>{{ a.start_date }}</td>
+        <td>{{ a.end_date }}</td>
+        <td>{{ a.gap_days }}</td>
+        <td>{{ a.addition_days }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+</body>
+</html>

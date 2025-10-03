@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 from django import forms
-from .models import Soldier, Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence, NonLocalPlan
+from .models import Soldier, Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence, NonLocalPlan, CustomReport
 from solo.admin import SingletonModelAdmin
 from jalali_date.fields import JalaliDateField
 from jalali_date.widgets import AdminJalaliDateWidget
@@ -53,7 +53,7 @@ class SoldierAdmin(admin.ModelAdmin):
     fieldsets = (
         ('اطلاعات اصلی', {'fields': ('first_name', 'last_name', 'father_name', 'profile_picture', 'national_id', 'shenasnameh_id', 'birth_date', 'birth_place')}),
         ('اطلاعات سازمانی و خدمتی', {'fields': ('file_number', 'status', 'rank', 'dispatch_date', 'current_unit', 'distance_from_home_km', 'is_manually_set_non_local')}),
-        ('اطلاعات تکمیلی', {'classes': ('collapse',), 'fields': ('marital_status', 'education', 'has_drivers_license', 'skills')}),
+        ('اطلاعات تکمیلی', {'classes': ('collapse',), 'fields': ('marital_status', 'education', 'has_drivers_license', 'home_address', 'bank_account_number', 'skills')}),
         ('اطلاعات یگان قبلی (در صورت وجود)', {'classes': ('collapse',), 'fields': ('used_entitled_leave_previous', 'used_incentive_leave_previous', 'used_sick_leave_previous')}),
         ('محاسبات خودکار (فقط خواندنی)', {'classes': ('collapse',), 'fields': readonly_fields}),
     )
@@ -70,6 +70,15 @@ class SoldierAdmin(admin.ModelAdmin):
         return format_html('<a href="{}" target="_blank">مشاهده پرونده</a>', url)
 
 # --- بقیه پنل‌های مدیریت (با نمایش تاریخ شمسی در لیست‌ها) ---
+@admin.register(CustomReport)
+class CustomReportAdmin(admin.ModelAdmin):
+    list_display = ('name', 'created_at')
+    search_fields = ('name',)
+
+    def add_view(self, request, form_url='', extra_context=None):
+        from django.shortcuts import redirect
+        from django.urls import reverse
+        return redirect(reverse('soldiers:create-custom-report'))
 @admin.register(Leave)
 class LeaveAdmin(admin.ModelAdmin):
     form = LeaveAdminForm

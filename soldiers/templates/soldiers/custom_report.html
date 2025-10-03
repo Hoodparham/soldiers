@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% block content %}
+<h2>گزارش دلخواه سربازان</h2>
+<form method="get" class="mb-3">
+  <div>
+    {% for value, label in field_options %}
+      <label style="margin-left: 1em;">
+        <input type="checkbox" name="fields" value="{{ value }}" {% if value in selected_fields %}checked{% endif %}>
+        {{ label }}
+      </label>
+    {% endfor %}
+  </div>
+  <button type="submit" class="btn btn-primary">نمایش گزارش</button>
+</form>
+<hr>
+{% if report_rows %}
+  <div id="report-area">
+    <table class="table table-bordered" style="direction: rtl;">
+      <thead>
+        <tr>
+          <th>نام</th>
+          <th>نام خانوادگی</th>
+          <th>شماره ملی</th>
+          {% if 'leave' in selected_fields %}<th>مرخصی‌ها</th>{% endif %}
+          {% if 'absence' in selected_fields %}<th>غیبت‌ها</th>{% endif %}
+          {% if 'adjustment' in selected_fields %}<th>تغییرات خدمت</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in report_rows %}
+          <tr>
+            <td>{{ row.soldier.first_name }}</td>
+            <td>{{ row.soldier.last_name }}</td>
+            <td>{{ row.soldier.national_id }}</td>
+            {% if 'leave' in selected_fields %}
+              <td>
+                {% for leave in row.leaves %}
+                  {{ leave.get_leave_type_display }} ({{ leave.start_date }} تا {{ leave.end_date }})<br>
+                {% empty %}--{% endfor %}
+              </td>
+            {% endif %}
+            {% if 'absence' in selected_fields %}
+              <td>
+                {% for ab in row.absences %}
+                  {{ ab.start_date }} تا {{ ab.end_date }}<br>
+                {% empty %}--{% endfor %}
+              </td>
+            {% endif %}
+            {% if 'adjustment' in selected_fields %}
+              <td>
+                {% for adj in row.adjustments %}
+                  {{ adj.get_adjustment_type_display }}: {{ adj.months }} ماه و {{ adj.days }} روز<br>
+                {% empty %}--{% endfor %}
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <button onclick="window.print()" class="btn btn-success">چاپ گزارش</button>
+  </div>
+{% endif %}
+{% endblock %}
