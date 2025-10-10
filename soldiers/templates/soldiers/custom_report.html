@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load soldiers_tags %}
 {% block content %}
 <h2>گزارش دلخواه سربازان</h2>
 <form method="get" class="mb-3">
@@ -35,14 +36,14 @@
             {% if 'leave' in selected_fields %}
               <td>
                 {% for leave in row.leaves %}
-                  {{ leave.get_leave_type_display }} ({{ leave.start_date }} تا {{ leave.end_date }})<br>
+                  {{ leave.get_leave_type_display }} ({{ leave.start_date|to_jalali }} تا {{ leave.end_date|to_jalali }})<br>
                 {% empty %}--{% endfor %}
               </td>
             {% endif %}
             {% if 'absence' in selected_fields %}
               <td>
                 {% for ab in row.absences %}
-                  {{ ab.start_date }} تا {{ ab.end_date }}<br>
+                  {{ ab.start_date|to_jalali }} تا {{ ab.end_date|to_jalali }}<br>
                 {% empty %}--{% endfor %}
               </td>
             {% endif %}
@@ -57,7 +58,9 @@
         {% endfor %}
       </tbody>
     </table>
-    <button onclick="window.print()" class="btn btn-success">چاپ گزارش</button>
+  <button onclick="window.print()" class="btn btn-success">چاپ گزارش</button>
+  <a href="{% url 'soldiers:export-excel' %}?fields={{ selected_fields|join:',' }}" class="btn btn-info" style="margin-right:10px;">خروجی اکسل</a>
+  <a href="{% url 'soldiers:custom-report' %}?fields={{ selected_fields|join:',' }}&export=pdf" class="btn btn-danger" style="margin-right:10px;">خروجی PDF</a>
   </div>
 {% endif %}
 {% endblock %}

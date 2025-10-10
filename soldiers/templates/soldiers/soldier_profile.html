@@ -105,7 +105,6 @@
             {% for report in reports %}
                 <a href="{% url 'soldiers:custom-report' %}?fields={{ report.fields|join:',' }}" class="print-button" style="background-color:#17a2b8; color:#fff; margin-right:10px;">{{ report.name }}</a>
             {% endfor %}
-            <button class="print-button" onclick="window.print()">چاپ صفحه</button>
             <a href="{% url 'soldiers:soldier-list' %}" class="back-link">بازگشت به لیست</a>
         </div>
     </div>

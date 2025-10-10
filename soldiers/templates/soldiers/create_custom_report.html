@@ -8,16 +8,23 @@
     <input type="text" name="report_name" required style="margin-bottom:1em;">
   </div>
   <div>
-    <strong>انتخاب فیلدهای گزارش:</strong>
-    <ul style="list-style:none; padding-right:0;">
+    <strong>انتخاب فیلدهای گزارش (درختواره):</strong>
+    <ul class="treeview">
       {% for model in model_fields %}
-        <li style="margin-bottom:1em;">
-          <strong>{{ model.label }}</strong>
-          <ul style="list-style:none; padding-right:1em;">
+        <li class="tree-model">
+          <span class="toggle" onclick="toggleFields(this)">▶</span>
+          <label style="font-weight:bold; cursor:pointer;">{{ model.label }}</label>
+          <ul class="fields-list" style="display:none; margin-right:1em;">
+            <li>
+              <label>
+                <input type="checkbox" class="select-all" onclick="toggleAllFields(this)">
+                انتخاب همه فیلدهای {{ model.label }}
+              </label>
+            </li>
             {% for field in model.fields %}
               <li>
                 <label>
-                  <input type="checkbox" name="fields" value="{{ model.model }}.{{ field.name }}">
+                  <input type="checkbox" name="fields" value="{{ model.model }}.{{ field.name }}" class="field-checkbox">
                   {{ field.verbose }}
                 </label>
               </li>
@@ -27,6 +34,31 @@
       {% endfor %}
     </ul>
   </div>
+  <style>
+    .treeview { list-style:none; padding-right:0; }
+    .tree-model { margin-bottom:1em; }
+    .toggle { cursor:pointer; color:#007bff; margin-left:5px; }
+    .fields-list { list-style:none; padding-right:1em; border-right:2px solid #eee; margin-top:5px; }
+    .select-all { margin-left:5px; }
+  </style>
+  <script>
+    function toggleFields(el) {
+      var ul = el.parentElement.querySelector('.fields-list');
+      if (ul.style.display === 'none') {
+        ul.style.display = 'block';
+        el.textContent = '▼';
+      } else {
+        ul.style.display = 'none';
+        el.textContent = '▶';
+      }
+    }
+    function toggleAllFields(el) {
+      var checkboxes = el.closest('.fields-list').querySelectorAll('.field-checkbox');
+      for (var i = 0; i < checkboxes.length; i++) {
+        checkboxes[i].checked = el.checked;
+      }
+    }
+  </script>
   <button type="submit" class="btn btn-success" style="margin-top:1em;">ذخیره گزارش</button>
 </form>
 <hr>

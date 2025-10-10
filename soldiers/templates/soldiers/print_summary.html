@@ -1,3 +1,4 @@
+{% load soldiers_tags %}
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
@@ -54,9 +55,9 @@
       <h2>{{ soldier.first_name }} {{ soldier.last_name }}</h2>
       <div class="meta">
         <div>نام پدر: {{ soldier.father_name }}</div>
-        <div>تاریخ تولد: {{ soldier.birth_date }}</div>
+        <div>تاریخ تولد: {{ soldier.birth_date|to_jalali }}</div>
         <div>کد ملی: {{ soldier.national_id }}</div>
-        <div>تاریخ اعزام: {{ soldier.dispatch_date }}</div>
+        <div>تاریخ اعزام: {{ soldier.dispatch_date|to_jalali }}</div>
         <div>محل اعزام: {{ soldier.dispatch_location }}</div>
         <div>وضعیت بومی: {% if soldier.is_non_local %}غیر بومی{% else %}بومی{% endif %}</div>
       </div>
@@ -83,8 +84,8 @@
     <tbody>
       {% for leave in leaves %}
       <tr>
-        <td>{{ leave.start_date }}</td>
-        <td>{{ leave.end_date }}</td>
+        <td>{{ leave.start_date|to_jalali }}</td>
+        <td>{{ leave.end_date|to_jalali }}</td>
         <td>{{ leave.entitled_days_used }}</td>
         <td>{{ leave.holiday_days_count }}</td>
         <td>{{ leave.incentive_days_used }}</td>
@@ -108,8 +109,8 @@
     <tbody>
       {% for a in absences %}
       <tr>
-        <td>{{ a.start_date }}</td>
-        <td>{{ a.end_date }}</td>
+        <td>{{ a.start_date|to_jalali }}</td>
+        <td>{{ a.end_date|to_jalali }}</td>
         <td>{{ a.gap_days }}</td>
         <td>{{ a.addition_days }}</td>
       </tr>

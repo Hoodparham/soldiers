@@ -1,6 +1,7 @@
 # soldiers/templatetags/soldiers_tags.py
 
 from django import template
+import jdatetime
 
 register = template.Library()
 
@@ -20,3 +21,16 @@ def to_persian_digits(value):
     }
     
     return "".join(persian_digits.get(char, char) for char in value)
+
+@register.filter(name='to_jalali')
+def to_jalali(gregorian_date, format_str='%Y/%m/%d'):
+    """
+    این فیلتر تاریخ میلادی را به شمسی تبدیل می‌کند.
+    """
+    if not gregorian_date:
+        return ""
+    try:
+        return jdatetime.date.fromgregorian(date=gregorian_date).strftime(format_str)
+    except (AttributeError, ValueError):
+        # Fallback if the date is not a valid date object
+        return gregorian_date

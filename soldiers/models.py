@@ -369,6 +369,18 @@ class Leave(models.Model):
         return f"مرخصی {self.get_leave_type_display()} برای {self.soldier.last_name} ({str(self.leave_id)[:8]})"
     def clean(self):
         super().clean()
+        # prevent overlapping leave ranges for the same soldier
+        if self.start_date and self.end_date and self.start_date <= self.end_date:
+            overlapping = Leave.objects.filter(
+                soldier=self.soldier,
+                start_date__lte=self.end_date,
+                end_date__gte=self.start_date
+            )
+            if self.pk:
+                overlapping = overlapping.exclude(pk=self.pk)
+            if overlapping.exists():
+                # پیام فارسی هنگام تداخل مرخصی
+                raise ValidationError({'__all__': 'در این بازه زمانی قبلاً یک رکورد مرخصی ثبت شده است. لطفاً تاریخ مرخصی را اصلاح کنید و مجدداً ارسال نمایید.'})
         if self.use_travel_leave:
             if not self.start_date:
                 raise ValidationError("برای استفاده از مرخصی توراهی، تاریخ شروع باید مشخص باشد.")

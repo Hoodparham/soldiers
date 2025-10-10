@@ -2,6 +2,7 @@
 
 from django.contrib import admin
 from django import forms
+from django.core.exceptions import ValidationError
 from .models import Soldier, Holiday, Leave, SystemConfiguration, ServiceAdjustment, Absence, NonLocalPlan, CustomReport
 from solo.admin import SingletonModelAdmin
 from jalali_date.fields import JalaliDateField
@@ -23,6 +24,18 @@ class LeaveAdminForm(forms.ModelForm):
     class Meta:
         model = Leave
         fields = '__all__'
+    def clean(self):
+        cleaned = super().clean()
+        # run model full_clean to ensure model-level validation (overlap prevention) is applied
+        if self.instance:
+            try:
+                self.instance.start_date = cleaned.get('start_date') or self.instance.start_date
+                self.instance.end_date = cleaned.get('end_date') or self.instance.end_date
+                self.instance.soldier = cleaned.get('soldier') or self.instance.soldier
+                self.instance.full_clean()
+            except ValidationError as e:
+                raise forms.ValidationError(e)
+        return cleaned
 class AbsenceAdminForm(forms.ModelForm):
     start_date = JalaliDateField(label="تاریخ شروع غیبت", widget=AdminJalaliDateWidget)
     end_date = JalaliDateField(label="تاریخ پایان غیبت", widget=AdminJalaliDateWidget)
